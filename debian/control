@@ -2,15 +2,20 @@ Source: brickstrap
 Maintainer: David Lechner <david@lechnology.com>
 Section: misc
 Priority: optional
-Standards-Version: 3.9.5
-Build-Depends: debhelper (>=8.0.0), pandoc
-VCS-Git: https://github.com/ev3dev/brickstrap.git
-VCS-Browser: https://github.com/ev3dev/brickstrap.git
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+Build-Depends: debhelper-compat (= 13), pandoc
+Vcs-Git: https://github.com/ev3dev/brickstrap.git
+Vcs-Browser: https://github.com/ev3dev/brickstrap
 
 Package: brickstrap
 Architecture: all
-Depends: docker | docker-ce, linux-image, libguestfs-tools, ${misc:Depends}
-Recommends: qemu-user-static
+Depends: docker.io | docker-ce | docker-cli,
+         e2fsprogs,
+         libguestfs-tools,
+         linux-image-generic | linux-image,
+         ${misc:Depends}
+Recommends: qemu-user-static | qemu-user-binfmt
 Description: Create bootable disk images from Docker images
  Tool to create bootable disk images from Docker images targeted at embedded
  systems.
