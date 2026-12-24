@@ -94,7 +94,7 @@ jobs:
         run: |
           for _ in $(seq 20); do
             sudo apt-get update
-            if apt-cache madison brickstrap | grep -F "| $TAG |"; then exit 0; fi
+            if apt-cache madison brickstrap | tr -d ' ' | grep -F "|$TAG|"; then exit 0; fi
             sleep 15
           done
           echo "::error::brickstrap $TAG did not appear in the package repository"
