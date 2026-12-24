@@ -1,0 +1,102 @@
+name: Publish
+
+# Uploads the package from an existing GitHub release to archive.ev3dev.org.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release to publish
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    environment: archive
+    env:
+      DISTRIBUTIONS: noble resolute
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - run: sudo apt-get update
+      - run: sudo apt-get install -y --no-install-recommends devscripts dpkg-dev
+      - name: Create the upload from the released package
+        run: |
+          version="$(dpkg-parsechangelog -S Version)"
+          test "$version" = "$TAG"
+          mkdir -p upload/src
+          git archive HEAD | tar -x -C upload/src
+          gh release download "$TAG" --dir upload --pattern "brickstrap_${version}_all.deb"
+          cd upload
+          dpkg-source -b src
+          cd src
+          dpkg-distaddfile "brickstrap_${version}_all.deb" misc optional
+          dpkg-genchanges --build=source,all -DDistribution="$DISTRIBUTIONS" \
+            -O"../brickstrap_${version}_multi.changes"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Sign the upload
+        run: |
+          gpg --batch --import <<< "$UPLOAD_GPG_KEY"
+          key="$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
+          debsign --no-conf "-k$key" upload/*.changes
+        env:
+          UPLOAD_GPG_KEY: ${{ secrets.UPLOAD_GPG_KEY }}
+      - name: Upload
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/key"
+          echo "$UPLOAD_SSH_KEY" > "$RUNNER_TEMP/key"
+          echo "reprepro.ev3dev.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDxuG1yH3xYwbqW6igXaQFiNUxkq7KOhX7UUlaN6Kmwf" \
+            > "$RUNNER_TEMP/known_hosts"
+          cd upload
+          changes="$(basename ./*.changes)"
+          # The server starts processing as soon as it sees the .changes file.
+          sftp -b - -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            ev3dev-upload@reprepro.ev3dev.org << EOF
+          cd ubuntu
+          put *.deb
+          put *.dsc
+          put *.tar.xz
+          put $changes $changes.part
+          rename $changes.part $changes
+          EOF
+        env:
+          UPLOAD_SSH_KEY: ${{ secrets.UPLOAD_SSH_KEY }}
+
+  verify:
+    needs: upload
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Add the ev3dev package repository
+        run: |
+          sudo curl -fsSLo /etc/apt/keyrings/ev3dev.asc https://raw.githubusercontent.com/ev3dev/ev3dev-archive-keyring/HEAD/ppa.lechnology.com.key
+          echo "deb [signed-by=/etc/apt/keyrings/ev3dev.asc] http://archive.ev3dev.org/ubuntu $(lsb_release -cs) main" \
+            | sudo tee /etc/apt/sources.list.d/ev3dev.list
+      - name: Wait for the package
+        run: |
+          for _ in $(seq 20); do
+            sudo apt-get update
+            if apt-cache madison brickstrap | grep -F "| $TAG |"; then exit 0; fi
+            sleep 15
+          done
+          echo "::error::brickstrap $TAG did not appear in the package repository"
+          exit 1
+      - run: sudo apt-get install -y "brickstrap=$TAG"
