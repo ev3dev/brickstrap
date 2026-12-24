@@ -18,7 +18,7 @@ jobs:
         if: github.ref_type == 'tag'
         run: test "$(dpkg-parsechangelog -S Version)" = "$GITHUB_REF_NAME"
       - run: sudo apt-get update
-      - run: sudo apt-get install -y debhelper lintian pandoc
+      - run: sudo apt-get install -y build-essential debhelper lintian pandoc
       - run: dpkg-buildpackage --build=binary --no-sign
       - run: lintian --fail-on error ../brickstrap_*_all.deb
       - run: mkdir dist && mv ../brickstrap_*_all.deb dist/
