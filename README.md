@@ -23,10 +23,15 @@ the source code.
     git clone https://github.com/ev3dev/brickstrap
     brickstrap/src/brickstrap.sh create-tar my-docker-image my.tar
     
-There is also a Debian package that works on Ubuntu 24.04 and later. Download the
-`.deb` file from the [latest release] and install it.
+There is also a Debian package for Ubuntu 24.04 and 26.04 in the ev3dev package
+repository.
 
-    sudo apt install ./brickstrap_*_all.deb
+    sudo curl -fsSLo /etc/apt/keyrings/ev3dev.asc https://raw.githubusercontent.com/ev3dev/ev3dev-archive-keyring/HEAD/ppa.lechnology.com.key
+    echo "deb [signed-by=/etc/apt/keyrings/ev3dev.asc] http://archive.ev3dev.org/ubuntu $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/ev3dev.list
+    sudo apt update
+    sudo apt install brickstrap
+
+You can also download the `.deb` file from the [latest release].
 
 If you just want to run from git, make sure you have these packages installed.
 They will be installed automatically if you use the `brickstrap` package, so you
@@ -55,8 +60,8 @@ Releasing
 ---------
 
 Update `debian/changelog`, then push a tag that matches the version, such as
-`0.6.9`. GitHub Actions builds and tests the package and adds it to a new
-GitHub release.
+`0.6.9`. GitHub Actions builds and tests the package, adds it to a new GitHub
+release and uploads it to the ev3dev package repository.
 
 [Docker]: https://www.docker.com
 [ev3dev]: http://www.ev3dev.org
