@@ -23,7 +23,7 @@ the source code.
     git clone https://github.com/ev3dev/brickstrap
     brickstrap/src/brickstrap.sh create-tar my-docker-image my.tar
     
-There is also a Debian package that works on Ubuntu 22.04 and later. Download the
+There is also a Debian package that works on Ubuntu 24.04 and later. Download the
 `.deb` file from the [latest release] and install it.
 
     sudo apt install ./brickstrap_*_all.deb
