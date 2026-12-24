@@ -1,0 +1,77 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+    tags: ['[0-9]*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches the changelog
+        if: github.ref_type == 'tag'
+        run: test "$(dpkg-parsechangelog -S Version)" = "$GITHUB_REF_NAME"
+      - run: sudo apt-get update
+      - run: sudo apt-get install -y debhelper lintian pandoc
+      - run: dpkg-buildpackage --build=binary --no-sign
+      - run: lintian --fail-on error ../brickstrap_*_all.deb
+      - run: mkdir dist && mv ../brickstrap_*_all.deb dist/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: dist/*.deb
+          if-no-files-found: error
+
+  test:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    env:
+      DOCKER_IMAGE: ev3dev/ev3dev-bullseye-ev3-generic
+      BRICKSTRAP_IMAGE_FILE_SIZE: 1800M
+      BRICKSTRAP_BOOT_PART_LABEL: EV3DEV_BOOT
+      BRICKSTRAP_ROOT_PART_LABEL: EV3DEV_ROOTFS
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+      - run: sudo apt-get update
+      - run: sudo apt-get install -y ./brickstrap_*_all.deb
+      - name: Allow libguestfs to use KVM and read the kernel
+        run: sudo chmod a+rw /dev/kvm && sudo chmod a+r /boot/vmlinuz-*
+      - run: brickstrap create-tar "$DOCKER_IMAGE" test.tar
+      - run: brickstrap create-image test.tar test.img
+      - name: Check the root file system
+        run: |
+          guestfish --ro -a test.img run : tune2fs-l /dev/sda2 | tee features.txt
+          grep -q 'EV3DEV_ROOTFS' features.txt
+          if grep 'orphan_file' features.txt; then exit 1; fi
+          guestfish --ro -a test.img -m /dev/sda2 is-file /etc/ev3dev-release | grep -qx true
+      - name: Create the reports
+        run: |
+          brickstrap create-report "$DOCKER_IMAGE" report
+          ls report/*-release-notes.md
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [package, test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes ./*.deb
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
