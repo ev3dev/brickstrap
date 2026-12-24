@@ -1,3 +1,15 @@
+brickstrap (0.6.9) unstable; urgency=medium
+
+  [ Hanna Al Frangi ]
+  * create-image: disable ext4 orphan_file with e2fsprogs >= 1.47
+
+  [ David Lechner ]
+  * Update dependencies for current Ubuntu releases
+  * Drop workaround for Ubuntu bug 1777058
+  * Publish packages on GitHub instead of Launchpad
+
+ -- David Lechner <david@lechnology.com>  Thu, 24 Dec 2026 15:46:16 -0600
+
 brickstrap (0.6.8) trusty; urgency=medium
 
   * fix incorrect supermin packages install directory
